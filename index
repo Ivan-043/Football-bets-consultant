@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voetbalbot</title>
+<meta name="claude:search" content="Voetbalbot is een Nederlands dashboard voor wedstrijdanalyse. Kies competitie en speeldag, zie per wedstrijd betadviezen in vier zekerheden, open statistieken en schrijf notities. Eerste versie met wedstrijden uit april en mei 2026.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* layout: één kolom wedstrijdkaarten, keuzebalk bovenaan */
+:root{--bg:#f1f5f0;--card:#fff;--fg:#14241a;--mut:#56685c;--line:#dbe4db;--acc:#17663a;--on:#fff;
+--c1:#15803d;--c2:#a16207;--c3:#c2410c;--c4:#b91c1c;
+--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1510;--card:#17221b;--fg:#e7eee8;--mut:#9db0a2;--line:#2d3b31;--acc:#4cc27c;--on:#08130b;--c1:#4ade80;--c2:#facc15;--c3:#fb923c;--c4:#f87171}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1510;--card:#17221b;--fg:#e7eee8;--mut:#9db0a2;--line:#2d3b31;--acc:#4cc27c;--on:#08130b;--c1:#4ade80;--c2:#facc15;--c3:#fb923c;--c4:#f87171}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+body{margin:0}
+main{max-width:680px;margin:auto;display:grid;gap:14px}
+h1{font:700 34px/1 var(--disp);margin:0;letter-spacing:.01em}
+.sub,.mut{color:var(--mut);font-size:13px}
+.kies{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:grid;gap:4px;font-size:12px;color:var(--mut);min-width:0}
+select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0;width:100%;box-sizing:border-box}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.f{font:500 13px var(--body);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 11px;cursor:pointer}
+.f[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.teams{font:600 22px/1.15 var(--disp);display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.teams button{font:500 12px var(--body);color:var(--acc);background:none;border:0;padding:6px 0;cursor:pointer;white-space:nowrap}
+.a{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
+.a:first-of-type{margin-top:10px}
+.cat{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.dot{width:10px;height:10px;border-radius:50%;background:currentColor}
+.k0{color:var(--c1)}.k1{color:var(--c2)}.k2{color:var(--c3)}.k3{color:var(--c4)}
+.a b{font-weight:600}
+.vorm{display:grid;gap:5px;margin-top:10px}
+.vr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.vr span:first-child{color:var(--mut);min-width:0}
+.vr .b{display:flex;gap:4px;flex:none}
+.b i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font:600 11px var(--body);font-style:normal;color:var(--card)}
+.b .W{background:var(--c1)}.b .G{background:var(--mut)}.b .V{background:var(--c4)}
+.warn{font-size:12px;color:var(--c3)}
+.res{font-size:12px;font-weight:600}
+summary{cursor:pointer;color:var(--acc);font-weight:500;font-size:14px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin:8px 0}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left;color:var(--mut)}
+th{font-weight:600}
+h4{font:600 16px var(--disp);letter-spacing:.04em;margin:14px 0 4px}
+ul{margin:4px 0;padding-left:18px;font-size:13px}
+textarea{resize:vertical;min-height:64px;background:var(--bg);font-size:14px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<main>
+<div><h1>Voetbalbot</h1><div class="sub">De wedstrijden van de komende 10 dagen. Wordt elke ochtend bijgewerkt.</div></div>
+<div class="kies">
+<label>Competitie<select id="comp"></select></label>
+<label>Speeldag<select id="dag"></select></label>
+</div>
+<div class="filters" id="filters"></div>
+<div id="lijst" style="display:grid;gap:14px"><div class="m mut">Wedstrijden laden…</div></div>
+</main>
+<script>
+const C=["Zeer zeker","Zeker","Redelijk","Gok"],$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const get=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let D=[],aan=new Set(C),open=new Set();
+const cat=c=>`<span class="cat k${C.indexOf(c)}"><span class="dot"></span>${c}</span>`;
+const datum=d=>new Date(d+"T12:00").toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long"});
+function dagen(){const ds=[...new Set(D.filter(x=>x.c==$("comp").value).map(x=>x.d))].sort();
+$("dag").innerHTML=ds.map(d=>`<option value="${d}">${datum(d)}</option>`).join("");
+teken()}
+function kaart(x,i){const id=x.c+x.d+x.h;
+if(x.weinig)return `<article class="m"><div class="teams"><span>${esc(x.h)} - ${esc(x.a)}</span><span class="mut">${x.tijd}</span></div><div class="a mut">Geen advies: van een van deze teams zijn er nog te weinig wedstrijden.</div></article>`;
+const adv=x.adv.filter(a=>aan.has(a.cat));
+const rij=(n,f)=>`<tr><td>${n}</td><td>${f(x.sh)}</td><td>${f(x.sa)}</td></tr>`,van=k=>s=>`${s[k]} van ${s.n}`;
+return `<article class="m" data-id="${esc(id)}"><div class="teams"><span>${esc(x.h)} - ${esc(x.a)}</span><span class="mut">${x.tijd}</span></div>
+<div class="vorm"><div class="mut">Recente vorm, nieuwste rechts</div>${[[x.h,x.sh],[x.a,x.sa]].map(([t,s])=>`<div class="vr"><span>${esc(t)}</span><span class="b">${s.vorm.map(r=>`<i class="${r}">${r}</i>`).join("")}</span></div>`).join("")}</div>
+${adv.map(a=>`<div class="a">${cat(a.cat)}<b>${esc(a.t)}</b><span class="mut">${esc(a.why)}</span>${a.zwak?'<span class="warn">Let op: op BTTS is de bot nog zwak.</span>':""}</div>`).join("")||`<div class="a mut">${x.adv.length?"Geen advies in de gekozen zekerheden.":"Geen advies bij deze wedstrijd."}</div>`}
+<details><summary>Bekijk de analyse</summary>
+<div class="scroll"><table><thead><tr><th></th><th>${esc(x.h)}</th><th>${esc(x.a)}</th></tr></thead><tbody>
+${rij("Laatste 5 (nieuwste rechts)",s=>s.vorm.join(" "))}${rij("Goals voor per duel",s=>s.voor.toFixed(1).replace(".",","))}${rij("Goals tegen per duel",s=>s.tegen.toFixed(1).replace(".",","))}
+${rij("Gewonnen",van("gewonnen"))}${rij("Niet verloren",van("nietverloren"))}${rij("Zelf gescoord",van("gescoord"))}${rij("BTTS",van("btts"))}${rij("Over 1.5",van("o15"))}${rij("Over 2.5",van("o25"))}
+</tbody></table></div>
+<div class="mut">Gebaseerd op de laatste 10 competitiewedstrijden. Blessures, corners en schoten komen later.</div>
+<h4>Onderling</h4>${x.onderling.length?"<ul>"+x.onderling.map(o=>`<li>${o[0]}: ${esc(o[1])} <b>${o[2]}</b> ${esc(o[3])}</li>`).join("")+"</ul>":'<div class="mut">Geen eerdere duels in de data.</div>'}
+<h4>Handicaps</h4>
+${x.hc.map(([t,ls])=>`<label style="margin:8px 0 4px">${esc(t)}<select data-h>${ls.map(([l,c])=>`<option value="${c||""}"${l=="+1.5"?" selected":""}>${l}  ·  ${c||"geen advies"}</option>`).join("")}</select></label>`).join("")}
+<div class="mut" style="margin-top:8px">Kies een lijn. +2.5: het team mag met 2 goals verschil verliezen. -2.5: het team moet met 3 of meer winnen. Bij een hele lijn (zoals -2, Asian) krijg je je inzet terug als het precies gelijk uitkomt met de lijn.</div>
+<h4>Alle markten die de bot kansrijk vindt</h4>
+<div class="scroll"><table>${x.alle.slice().sort((a,b)=>C.indexOf(a[1])-C.indexOf(b[1])).map(m=>`<tr><td style="color:var(--fg)">${esc(m[0])}</td><td>${cat(m[1])}</td></tr>`).join("")}</table></div>
+<h4><label for="n${i}" style="font:inherit;color:var(--fg)">Jouw notities</label></h4>
+<textarea id="n${i}" data-n placeholder="Wat valt jou op?">${esc(get("n:"+id))}</textarea>
+<div class="mut">Notities worden alleen in deze browser bewaard.</div>
+</details></article>`}
+function teken(){const l=D.filter(x=>x.c==$("comp").value&&x.d==$("dag").value);
+$("lijst").innerHTML=l.map(kaart).join("");
+$("filters").innerHTML=C.map(c=>`<button class="f" aria-pressed="${aan.has(c)}" data-c="${c}">${c}</button>`).join("")}
+$("filters").onclick=e=>{const c=e.target.dataset.c;if(!c)return;aan.has(c)?aan.delete(c):aan.add(c);teken()};
+$("lijst").oninput=e=>{if(e.target.matches("[data-n]"))put("n:"+e.target.closest("article").dataset.id,e.target.value)};
+$("comp").onchange=dagen;$("dag").onchange=teken;
+fetch("wedstrijden.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{D=d;if(!D.length){$("lijst").innerHTML='<div class="m">Er staan de komende 10 dagen geen wedstrijden gepland.</div>';return}
+const cs=[...new Set(D.map(x=>x.c))].sort((a,b)=>(b=="Eredivisie")-(a=="Eredivisie")||a.localeCompare(b));
+$("comp").innerHTML=cs.map(c=>`<option>${c}</option>`).join("");dagen()})
+.catch(()=>$("lijst").innerHTML='<div class="m">De wedstrijden konden niet laden. Ververs de pagina.</div>');
+</script>
